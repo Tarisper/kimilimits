@@ -33,6 +33,8 @@ The key is loaded in the following order:
 1. VS Code SecretStorage, using the **Kimi Limits: Set API Key** command.
 2. The `env.ANTHROPIC_API_KEY` field in `~/.claude/settings.json`.
 
+Submitting an empty value in **Kimi Limits: Set API Key** deletes the stored key and falls back to the settings file.
+
 The key is never written to logs or displayed in the interface.
 
 ## Localization
@@ -41,4 +43,4 @@ The extension selects its language automatically: Russian is used when `vscode.e
 
 ## Settings
 
-All settings are grouped under `kimiLimits`: polling interval, API host, Claude settings path, status bar alignment, progress bar length, color thresholds, and rate-window visibility in the tooltip.
+All settings are grouped under `kimiLimits`: polling interval, API host, Claude settings path, status bar alignment, progress bar length, color thresholds, and rate-window visibility.

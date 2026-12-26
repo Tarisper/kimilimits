@@ -8,5 +8,5 @@
   "config.barLength.description": "Progress bar length in the details panel.",
   "config.warnPercent.description": "Yellow color threshold in percent.",
   "config.errorPercent.description": "Red color threshold in percent.",
-  "config.showRateWindow.description": "Show the rate window in the tooltip."
+  "config.showRateWindow.description": "Show the rate window in the tooltip and details panel."
 }

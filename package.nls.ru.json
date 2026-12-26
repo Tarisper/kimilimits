@@ -8,5 +8,5 @@
   "config.barLength.description": "Длина шкалы прогресса в панели.",
   "config.warnPercent.description": "Порог жёлтого цвета в процентах.",
   "config.errorPercent.description": "Порог красного цвета в процентах.",
-  "config.showRateWindow.description": "Показывать rate-окно в тултипе."
+  "config.showRateWindow.description": "Показывать rate-окно в тултипе и панели деталей."
 }

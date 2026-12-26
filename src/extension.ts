@@ -52,6 +52,7 @@ interface ApiRateEntry {
   detail?: {
     limit?: unknown;
     used?: unknown;
+    remaining?: unknown;
   };
 }
 
@@ -94,7 +95,7 @@ export function activate(context: vscode.ExtensionContext): void {
         event.affectsConfiguration('kimiLimits.apiHost') ||
         event.affectsConfiguration('kimiLimits.claudeSettingsPath')
       ) {
-        void refreshUsage();
+        void refreshUsage(true);
       }
     }),
     {
@@ -139,32 +140,39 @@ function startTimer(): void {
 async function setApiKey(): Promise<void> {
   const input = await vscode.window.showInputBox({
     title: localize('Kimi Limits: Установить API-ключ', 'Kimi Limits: Set API Key'),
-    prompt: localize('Введите API-ключ Kimi Code', 'Enter the Kimi Code API key'),
+    prompt: localize(
+      'Введите API-ключ Kimi Code (пустой ввод удалит сохранённый ключ)',
+      'Enter the Kimi Code API key (leave empty to delete the stored key)'
+    ),
     password: true,
-    ignoreFocusOut: true,
-    validateInput: value => value.trim()
-      ? undefined
-      : localize('Введите непустой ключ', 'Enter a non-empty key')
+    ignoreFocusOut: true
   });
   if (input === undefined) {
     return;
   }
 
-  await secretStorage.store(SECRET_KEY, input.trim());
-  if (activeRefresh) {
-    await activeRefresh;
+  const key = input.trim();
+  if (key) {
+    await secretStorage.store(SECRET_KEY, key);
+  } else {
+    await secretStorage.delete(SECRET_KEY);
   }
-  await refreshUsage();
+  await refreshUsage(true);
 }
 
-function refreshUsage(): Promise<void> {
+async function refreshUsage(force = false): Promise<void> {
   if (activeRefresh) {
-    return activeRefresh;
+    if (!force) {
+      return activeRefresh;
+    }
+    await activeRefresh;
   }
 
-  activeRefresh = performRefresh().finally(() => {
-    activeRefresh = undefined;
-  });
+  if (!activeRefresh) {
+    activeRefresh = performRefresh().finally(() => {
+      activeRefresh = undefined;
+    });
+  }
   return activeRefresh;
 }
 
@@ -276,18 +284,14 @@ function parseUsageResponse(value: unknown): UsageSnapshot {
   };
   const fiveHour = data.usages?.limit_5h;
   const month = data.usages?.limit_month_total;
-  const hasResetTime =
-    (typeof fiveHour?.reset_time === 'string' && fiveHour.reset_time.length > 0) ||
-    (typeof month?.reset_time === 'string' && month.reset_time.length > 0);
-  if (!hasResetTime) {
-    throw new InvalidResponseError('Usage response has no reset time');
-  }
 
   let rate: RateWindow | undefined;
   const rawRate = data.limits?.[0];
   if (rawRate) {
     const limit = asFiniteNumber(rawRate.detail?.limit);
-    const used = asFiniteNumber(rawRate.detail?.used);
+    const remaining = asFiniteNumber(rawRate.detail?.remaining);
+    const used = asFiniteNumber(rawRate.detail?.used) ??
+      (limit !== undefined && remaining !== undefined ? limit - remaining : undefined);
     const duration = asFiniteNumber(rawRate.window?.duration);
     if (
       limit !== undefined && limit > 0 &&
@@ -428,7 +432,7 @@ function showDetailsPanel(): void {
     }
 
     panel.busy = true;
-    void refreshUsage().finally(() => {
+    void refreshUsage(true).finally(() => {
       if (detailsPanel === panel) {
         panel.busy = false;
       }
@@ -496,7 +500,10 @@ function buildDetailItems(): vscode.QuickPickItem[] {
         description: formatReset(snapshot.month.resetTime, 'date')
       }
     );
-    if (snapshot.rate) {
+    if (
+      vscode.workspace.getConfiguration('kimiLimits').get('showRateWindow', true) &&
+      snapshot.rate
+    ) {
       items.push({
         label: `${localize('Rate-окно', 'Rate window')} ${createBar(snapshot.rate.used / snapshot.rate.limit)}  ${snapshot.rate.used}/${snapshot.rate.limit} ${localize('запросов за', 'requests per')} ${snapshot.rate.durationMinutes} ${localize('мин', 'min')}`
       });
